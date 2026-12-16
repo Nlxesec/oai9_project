@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>camera. – บันทึกภาพอัตโนมัติ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{ --bg:#2e2f32; --mute:#b4b5b8; --line:rgba(255,255,255,.22); --acc:#6ee7c8; color-scheme:dark; }
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:#fff;font-family:"Prompt","Noto Sans Thai",system-ui,sans-serif;font-weight:300;line-height:1.5;overflow-x:hidden}
+.stage{position:relative;min-height:100vh;overflow:hidden;background:radial-gradient(900px 600px at 78% 40%,rgba(255,255,255,.09),transparent 60%),radial-gradient(700px 500px at 5% 100%,rgba(110,231,200,.07),transparent 60%),var(--bg)}
+
+nav{position:relative;z-index:5;display:flex;align-items:center;gap:32px;padding:26px clamp(20px,5vw,72px)}
+.logo{font-size:1.5rem;font-weight:300;letter-spacing:.01em;margin-right:auto}
+nav button.lnk{font:inherit;font-weight:600;font-size:.92rem;color:#fff;background:none;border:0;border-bottom:2px solid transparent;padding:4px 0;cursor:pointer}
+nav button.lnk[aria-expanded="true"]{border-bottom-color:#fff}
+.clk{font-size:.9rem;color:var(--mute);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:#777}
+.dot.on{background:var(--acc);box-shadow:0 0 0 4px rgba(110,231,200,.22)}
+
+.hero{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) min(360px,28vw) 232px;gap:48px;align-items:center;padding:12px clamp(20px,5vw,72px) 48px;min-height:calc(100vh - 90px)}
+.copy h1{font-size:clamp(2.2rem,5vw,4.2rem);font-weight:700;line-height:1.12;margin:0 0 10px;letter-spacing:-.01em;overflow-wrap:anywhere}
+.copy .sub{font-size:clamp(1.05rem,1.7vw,1.45rem);font-weight:300;margin:0 0 18px}
+.copy .when{font-size:clamp(1.05rem,1.8vw,1.5rem);font-weight:400;margin:0 0 28px;font-variant-numeric:tabular-nums}
+.copy .lab{font-size:.82rem;color:var(--mute);margin:0}
+.copy .big.hit{color:var(--acc)}
+.copy .big{font-size:clamp(2rem,3.4vw,2.9rem);font-weight:700;line-height:1.2;margin:0 0 16px;font-variant-numeric:tabular-nums}
+.pill{font:inherit;font-weight:600;font-size:.9rem;background:#fff;color:#222;border:0;border-radius:999px;padding:10px 30px;cursor:pointer}
+.pill:disabled{opacity:.55;cursor:default}
+
+#label-container{display:grid;gap:8px;max-width:340px;margin:0 0 26px}
+.row .t2{display:flex;justify-content:space-between;font-size:.82rem;color:var(--mute)}
+.row .val{font-variant-numeric:tabular-nums}
+.track{position:relative;height:3px;background:rgba(255,255,255,.16);margin-top:4px}
+.fill{height:100%;width:0;background:#9a9b9e;transition:width .12s linear}
+.mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff;opacity:.7}
+.row.hit .t2{color:var(--acc)}
+.row.hit .fill{background:var(--acc)}
+
+/* กรอบกล้อง: เมื่อค่าถึงเกณฑ์จะมีวงแหวนสีเน้น */
+.cam{position:relative;width:100%;aspect-ratio:1;border-radius:18px;overflow:hidden;background:#1d1e20;box-shadow:0 30px 60px rgba(0,0,0,.45);transition:box-shadow .3s}
+.cam.hit{box-shadow:0 0 0 3px var(--acc),0 30px 60px rgba(0,0,0,.5)}
+.cam canvas{width:100%!important;height:100%!important;display:block}
+.cam .idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:22px;color:var(--mute);font-size:.9rem}
+.cam .tag{position:absolute;left:12px;bottom:12px;background:var(--acc);color:#10231e;font-size:.76rem;font-weight:600;padding:2px 12px;border-radius:999px;display:none}
+.cam.hit .tag{display:block}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:fl .45s ease-out}
+@keyframes fl{0%{opacity:.85}100%{opacity:0}}
+
+/* ภาพที่บันทึก มุมขวาล่าง พร้อมลูกศรเลื่อนดู */
+.viewer{align-self:end;justify-self:end;width:232px}
+.viewer .head{font-size:.82rem;color:var(--mute);margin-bottom:8px;display:flex;justify-content:space-between}
+.viewer .frame{aspect-ratio:1;background:rgba(0,0,0,.25);border-radius:6px;overflow:hidden;display:grid;place-items:center}
+.viewer img{width:100%;height:100%;object-fit:cover;display:block}
+.viewer .none{color:var(--mute);font-size:.82rem;text-align:center;padding:16px}
+.viewer .info{margin-top:10px;font-size:.84rem}
+.viewer .info b{font-weight:600}
+.viewer .stamp{display:block;color:var(--mute);font-variant-numeric:tabular-nums}
+.viewer .tools{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.arrows{display:inline-flex;border:1px solid #fff}
+.arrows button{font:inherit;width:28px;height:24px;background:none;color:#fff;border:0;cursor:pointer;font-size:.95rem;line-height:1}
+.arrows button+button{border-left:1px solid #fff}
+.arrows button:disabled{opacity:.3;cursor:default}
+.tl{font:inherit;font-size:.8rem;color:var(--mute);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.tl:hover{color:#fff}
+.cnt{font-size:.8rem;color:var(--mute);font-variant-numeric:tabular-nums}
+
+/* ตั้งค่า */
+.drawer{position:absolute;z-index:6;top:70px;right:clamp(20px,5vw,72px);width:300px;background:#232425;border-radius:10px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.5);display:grid;gap:16px}
+.drawer[hidden]{display:none}
+.drawer label{display:flex;justify-content:space-between;font-size:.84rem;color:var(--mute);margin-bottom:5px}
+.drawer label b{color:#fff;font-weight:600}
+.drawer input[type=range]{width:100%;accent-color:#fff}
+.drawer select{width:100%;font:inherit;padding:8px;background:#38393b;color:#fff;border:1px solid var(--line);border-radius:6px}
+.drawer .chk{display:flex;align-items:center;gap:8px;justify-content:flex-start;color:#fff;margin:0}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+@media (max-width:1100px){
+  .hero{grid-template-columns:minmax(0,1fr) min(340px,40vw);row-gap:36px}
+  .viewer{grid-column:1/-1;justify-self:end}
+}
+@media (max-width:760px){
+  nav{gap:18px;flex-wrap:wrap}
+  .hero{grid-template-columns:1fr;min-height:0}
+  .cam{width:min(100%,360px);margin:0 auto}
+  .viewer{justify-self:start}
+}
+@media (prefers-reduced-motion:reduce){ .cam,.fill{transition:none} .flash.go{animation:none} }
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <nav>
+    <span class="logo">camera.</span>
+    <button type="button" class="lnk" id="setBtn" aria-expanded="false" aria-controls="drawer">ตั้งค่า</button>
+    <span class="clk"><span class="dot" id="dot"></span><span id="clk">--:--:--</span></span>
+  </nav>
+
+  <div class="drawer" id="drawer" hidden>
+    <div><label for="thr">บันทึกเมื่อค่าตั้งแต่ <b id="thrVal">0.98</b></label>
+      <input type="range" id="thr" min="0.80" max="1" step="0.01" value="0.98"></div>
+    <div><label for="win">ไม่บันทึกภาพซ้ำภายใน <b id="winVal">10 วินาที</b></label>
+      <input type="range" id="win" min="2" max="60" step="1" value="10"></div>
+    <div><label for="cls">คลาสที่ต้องการบันทึก</label>
+      <select id="cls"><option value="__all">ทุกคลาส</option></select></div>
+    <label class="chk"><input type="checkbox" id="stampOn" checked> พิมพ์วันที่และเวลาลงบนภาพ</label>
+  </div>
+
+  <section class="hero">
+    <div class="copy">
+      <h1 id="bigName">พร้อมตรวจจับ</h1>
+      <p class="sub" id="sub">บันทึกภาพอัตโนมัติเมื่อค่าเข้าใกล้ 1.00</p>
+      <p class="when" id="when">--</p>
+      <p class="lab">ความมั่นใจสูงสุด</p>
+      <p class="big" id="bigNum">0.00</p>
+      <div id="label-container"></div>
+      <button type="button" class="pill" id="startBtn" onclick="init()">เริ่มใช้งานกล้อง</button>
+    </div>
+
+    <div>
+      <div class="cam" id="cam">
+        <div id="webcam-container"><div class="idle">กด “เริ่มใช้งานกล้อง”<br>แล้วอนุญาตการเข้าถึงกล้อง</div></div>
+        <span class="tag">ถึงเกณฑ์</span>
+        <div class="flash" id="flash"></div>
+      </div>
+    </div>
+
+    <div class="viewer">
+      <div class="head"><span>ภาพที่บันทึก</span><span class="cnt" id="vCount">0 / 0</span></div>
+      <div class="frame" id="vFrame"><div class="none" id="vNone">ภาพจะแสดงที่นี่<br>พร้อมวันที่และเวลาไทย</div></div>
+      <div class="info"><b id="vLabel">&nbsp;</b><span class="stamp" id="vStamp">&nbsp;</span></div>
+      <div class="tools">
+        <span class="arrows"><button type="button" id="vPrev" aria-label="ภาพก่อนหน้า" disabled>‹</button><button type="button" id="vNext" aria-label="ภาพถัดไป" disabled>›</button></span>
+        <a class="tl" id="vDl" hidden>ดาวน์โหลด</a>
+        <button type="button" class="tl" id="vClear">ล้าง</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
+<script>
+const MODEL_URL = "https://teachablemachine.withgoogle.com/models/ts_nNoVGh/";
+const MAX_SHOTS = 30, SIZE = 200;
+
+let model, webcam, labelContainer, maxPredictions, running = false;
+const rows = [], recent = [], shots = [];   // shots[0] = ภาพล่าสุด
+let idx = 0, skipped = 0, lastSkip = 0;
+
+const $ = id => document.getElementById(id);
+const thr = $("thr"), win = $("win"), cls = $("cls");
+
+// ตั้งค่า
+$("setBtn").onclick = () => { const o = $("drawer").hidden; $("drawer").hidden = !o; $("setBtn").setAttribute("aria-expanded", String(o)); };
+function applyThr() {
+  $("thrVal").textContent = (+thr.value).toFixed(2);
+  document.querySelectorAll(".mark").forEach(m => m.style.left = (thr.value * 100) + "%");
+}
+thr.oninput = applyThr;
+win.oninput = () => $("winVal").textContent = win.value + " วินาที";
+
+// เวลาไทย (Asia/Bangkok)
+const opt = { timeZone: "Asia/Bangkok", hour12: false };
+const fmt = new Intl.DateTimeFormat("th-TH", { ...opt, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const fmtTime = new Intl.DateTimeFormat("th-TH", { ...opt, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const fmtDate = new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "numeric", month: "long", year: "numeric" });
+const thaiNow = () => fmt.format(new Date());
+function tick() { const d = new Date(); $("clk").textContent = fmtTime.format(d) + " น."; $("when").textContent = fmtDate.format(d) + " | " + fmtTime.format(d) + " น."; }
+tick(); setInterval(tick, 1000);
+
+async function init() {
+  const btn = $("startBtn");
+  btn.disabled = true;
+  $("sub").textContent = "กำลังโหลดโมเดล...";
+  try {
+    model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+    maxPredictions = model.getTotalClasses();
+
+    webcam = new tmImage.Webcam(SIZE, SIZE, true);
+    await webcam.setup();
+    await webcam.play();
+    const box = $("webcam-container");
+    box.innerHTML = "";
+    box.appendChild(webcam.canvas);
+
+    labelContainer = $("label-container");
+    labelContainer.innerHTML = "";
+    model.getClassLabels().forEach(name => {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = '<div class="t2"><span class="nm"></span><span class="val">0.00</span></div><div class="track"><div class="fill"></div><div class="mark"></div></div>';
+      row.querySelector(".nm").textContent = name;
+      labelContainer.appendChild(row);
+      rows.push(row);
+      cls.add(new Option(name, name));
+    });
+    applyThr();
+
+    running = true;
+    $("dot").classList.add("on");
+    $("sub").textContent = "กำลังตรวจจับ";
+    btn.textContent = "กำลังทำงาน";
+    window.requestAnimationFrame(loop);
+  } catch (err) {
+    console.error(err);
+    btn.disabled = false;
+    $("sub").textContent = "เริ่มไม่สำเร็จ ตรวจสอบสิทธิ์กล้องและอินเทอร์เน็ตแล้วลองอีกครั้ง";
+  }
+}
+
+async function loop() {
+  if (!running) return;
+  webcam.update();
+  await predict();
+  window.requestAnimationFrame(loop);
+}
+
+async function predict() {
+  const prediction = await model.predict(webcam.canvas);
+  const threshold = +thr.value, wanted = cls.value;
+  let top = prediction[0], pick = null;
+  for (let i = 0; i < maxPredictions; i++) {
+    const p = prediction[i], row = rows[i];
+    if (p.probability > top.probability) top = p;
+    row.querySelector(".val").textContent = p.probability.toFixed(2);
+    row.querySelector(".fill").style.width = (p.probability * 100).toFixed(1) + "%";
+    const hit = p.probability >= threshold;
+    row.classList.toggle("hit", hit);
+    if (hit && (wanted === "__all" || wanted === p.className) && (!pick || p.probability > pick.probability)) pick = p;
+  }
+  $("bigName").textContent = top.className;
+  $("bigNum").textContent = top.probability.toFixed(2);
+  const isHit = top.probability >= threshold;
+  $("cam").classList.toggle("hit", isHit);
+  $("bigNum").classList.toggle("hit", isHit);
+  if (pick) tryCapture(pick);
+}
+
+// ลายนิ้วมือภาพ 16x16 โทนเทา ใช้ตรวจภาพซ้ำ
+const sc = document.createElement("canvas");
+sc.width = sc.height = 16;
+const sx = sc.getContext("2d", { willReadFrequently: true });
+function signature(src) {
+  sx.drawImage(src, 0, 0, 16, 16);
+  const d = sx.getImageData(0, 0, 16, 16).data, out = new Array(256);
+  for (let i = 0; i < 256; i++) out[i] = (d[i*4] + d[i*4+1] + d[i*4+2]) / 3;
+  return out;
+}
+const diff = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / 256;
+
+function tryCapture(pred) {
+  const now = Date.now(), windowMs = (+win.value) * 1000;
+  while (recent.length && now - recent[0].t > windowMs) recent.shift();
+  const sig = signature(webcam.canvas);
+  if (recent.some(r => r.label === pred.className && diff(r.sig, sig) < 14)) {
+    if (now - lastSkip > 2000) { lastSkip = now; skipped++; renderViewer(); }
+    return;
+  }
+  recent.push({ t: now, label: pred.className, sig });
+  addShot(pred);
+}
+
+function addShot(pred) {
+  const stamp = thaiNow() + " น.";
+  const c = document.createElement("canvas");
+  c.width = c.height = 400;
+  const g = c.getContext("2d");
+  g.drawImage(webcam.canvas, 0, 0, 400, 400);
+  if ($("stampOn").checked) {
+    g.fillStyle = "rgba(0,0,0,.65)"; g.fillRect(0, 366, 400, 34);
+    g.fillStyle = "#fff"; g.font = "600 16px system-ui, sans-serif"; g.textBaseline = "middle";
+    g.fillText(stamp, 12, 383);
+  }
+  shots.unshift({ url: c.toDataURL("image/jpeg", 0.9), label: pred.className, prob: pred.probability, stamp });
+  if (shots.length > MAX_SHOTS) shots.pop();
+  idx = 0;
+  renderViewer();
+  const f = $("flash");
+  f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+}
+
+function renderViewer() {
+  const n = shots.length, fr = $("vFrame");
+  $("vCount").textContent = n ? (idx + 1) + " / " + n : "0 / 0";
+  $("vPrev").disabled = idx >= n - 1;
+  $("vNext").disabled = idx <= 0;
+  if (!n) {
+    fr.innerHTML = '<div class="none" id="vNone">ภาพจะแสดงที่นี่<br>พร้อมวันที่และเวลาไทย</div>';
+    $("vLabel").innerHTML = "&nbsp;"; $("vStamp").innerHTML = "&nbsp;"; $("vDl").hidden = true;
+    return;
+  }
+  const s = shots[idx];
+  fr.innerHTML = "";
+  const img = new Image(); img.src = s.url; img.alt = "ภาพที่บันทึก " + s.label + " " + s.stamp;
+  fr.appendChild(img);
+  $("vLabel").textContent = s.label + "  " + s.prob.toFixed(2);
+  $("vStamp").textContent = s.stamp + (skipped ? "  (ข้ามซ้ำ " + skipped + ")" : "");
+  const a = $("vDl");
+  a.hidden = false; a.href = s.url;
+  a.download = s.label + "_" + s.stamp.replace(/[\/: ]/g, "-").replace("-น.", "") + ".jpg";
+}
+$("vPrev").onclick = () => { if (idx < shots.length - 1) { idx++; renderViewer(); } };
+$("vNext").onclick = () => { if (idx > 0) { idx--; renderViewer(); } };
+$("vClear").onclick = () => { shots.length = 0; recent.length = 0; idx = 0; skipped = 0; renderViewer(); };
+applyThr();
+</script>
+</body>
+</html>
